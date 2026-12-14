@@ -1,0 +1,29 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Anything not matched below is denied.
+    match /rooms/{roomId}/tracks/{trackId}/audio {
+      function isRoomMember() {
+        return request.auth != null && request.auth.uid
+          in firestore.get(/databases/(default)/documents/rooms/$(roomId)).data.memberIds;
+      }
+
+      allow get: if isRoomMember();
+
+      // No update rule, so existing audio cannot be overwritten.
+      allow create: if isRoomMember()
+        && resource == null
+        && trackId.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in ['audio/mpeg', 'audio/wav', 'audio/mp4']
+        && request.resource.metadata.uploadedBy == request.auth.uid;
+
+      // Only for cleaning up an upload that never reached the queue.
+      allow delete: if isRoomMember()
+        && resource.metadata.uploadedBy == request.auth.uid
+        && !firestore.exists(
+          /databases/(default)/documents/rooms/$(roomId)/tracks/$(trackId));
+    }
+  }
+}

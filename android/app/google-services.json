@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "300810074682",
+    "project_id": "vibzcheck-8cacb",
+    "storage_bucket": "vibzcheck-8cacb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:300810074682:android:7a60edc706583c71031303",
+        "android_client_info": {
+          "package_name": "com.vibzcheck.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "300810074682-36nf9ju07fsch5s462mh18b0nq7qdkre.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vibzcheck.app",
+            "certificate_hash": "ec07093ca066a204d3f4ca0bcb56d44f18e7440a"
+          }
+        },
+        {
+          "client_id": "300810074682-bmvv1prd46uohq8g1life1m8esr1njv5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAehszDw6yA4nyVO3tI_S4n3_15WEEzbww"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "300810074682-bmvv1prd46uohq8g1life1m8esr1njv5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,214 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Anything not matched below, including room alerts, is denied to clients.
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function shortString(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function uniqueList(values, max) {
+      return values is list && values.size() <= max
+        && values.toSet().size() == values.size();
+    }
+
+    function validName(name) {
+      return name is string && name.trim().size() > 0 && name.size() <= 50;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'photoUrl', 'createdAt'])
+        && request.resource.data.keys().hasAll(['displayName', 'email', 'photoUrl', 'createdAt'])
+        && shortString(request.resource.data.displayName, 100)
+        && shortString(request.resource.data.email, 320)
+        && shortString(request.resource.data.photoUrl, 2048)
+        && request.resource.data.createdAt == request.time;
+
+      // FCM tokens of this user's devices. The document ID is the token.
+      match /tokens/{tokenId} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && tokenId.size() <= 1500
+          && request.resource.data.keys().hasOnly(['platform', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['platform', 'updatedAt'])
+          && request.resource.data.platform == 'android'
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      match /settings/notifications {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['newTracks', 'announcements'])
+          && request.resource.data.keys().hasAll(['newTracks', 'announcements'])
+          && request.resource.data.newTracks is bool
+          && request.resource.data.announcements is bool;
+      }
+    }
+
+    match /rooms/{roomId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && roomId.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(roomFields())
+        && request.resource.data.keys().hasAll(roomFields())
+        && validName(request.resource.data.name)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.blockedIds == []
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.invitesEnabled is bool
+        && request.resource.data.currentTrackId == null;
+
+      allow update: if signedIn()
+        && (joins() || rejoins() || leaves() || ownerChange());
+
+      function roomFields() {
+        return ['name', 'ownerId', 'memberIds', 'blockedIds', 'createdAt',
+          'invitesEnabled', 'currentTrackId'];
+      }
+
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      function isMember() {
+        return request.auth.uid in resource.data.memberIds;
+      }
+
+      // Knowing the room ID is the invitation.
+      function joins() {
+        return !isMember()
+          && resource.data.invitesEnabled == true
+          && !(request.auth.uid in resource.data.blockedIds)
+          && changed().hasOnly(['memberIds'])
+          && request.resource.data.memberIds
+            == resource.data.memberIds.concat([request.auth.uid])
+          && request.resource.data.memberIds.size() <= 50;
+      }
+
+      // A member entering their own code again changes nothing.
+      function rejoins() {
+        return isMember() && changed().size() == 0;
+      }
+
+      function leaves() {
+        return isMember()
+          && request.auth.uid != resource.data.ownerId
+          && changed().hasOnly(['memberIds'])
+          && request.resource.data.memberIds
+            == resource.data.memberIds.removeAll([request.auth.uid]);
+      }
+
+      // Owners may remove members but never add them.
+      function ownerChange() {
+        return request.auth.uid == resource.data.ownerId
+          && isMember()
+          && changed().hasOnly(['name', 'invitesEnabled', 'memberIds', 'blockedIds'])
+          && validName(request.resource.data.name)
+          && request.resource.data.invitesEnabled is bool
+          && uniqueList(request.resource.data.memberIds, 50)
+          && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+          && resource.data.ownerId in request.resource.data.memberIds
+          && uniqueList(request.resource.data.blockedIds, 200)
+          && !request.resource.data.memberIds.hasAny(request.resource.data.blockedIds);
+      }
+
+      function isRoomMember() {
+        return signedIn() && request.auth.uid
+          in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds;
+      }
+
+      match /tracks/{trackId} {
+        function trackFields() {
+          return ['title', 'mediaPath', 'addedBy', 'timestamp', 'tags',
+            'status', 'voteScore', 'upvotes', 'downvotes', 'skipCount'];
+        }
+
+        function validTag(tags, i) {
+          return tags.size() <= i
+            || (tags[i] is string && tags[i].size() > 0 && tags[i].size() <= 20);
+        }
+
+        function validTags(tags) {
+          return uniqueList(tags, 5)
+            && validTag(tags, 0) && validTag(tags, 1) && validTag(tags, 2)
+            && validTag(tags, 3) && validTag(tags, 4);
+        }
+
+        allow read: if isRoomMember();
+
+        // No update or delete: scores and queue state belong to the server.
+        allow create: if isRoomMember()
+          && trackId.matches('^[A-Za-z0-9]{20}$')
+          && request.resource.data.keys().hasOnly(trackFields())
+          && request.resource.data.keys().hasAll(trackFields())
+          && request.resource.data.title is string
+          && request.resource.data.title.trim().size() > 0
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.mediaPath
+            == 'rooms/' + roomId + '/tracks/' + trackId + '/audio'
+          && request.resource.data.addedBy == request.auth.uid
+          && request.resource.data.timestamp == request.time
+          && validTags(request.resource.data.tags)
+          && request.resource.data.status == 'queued'
+          && request.resource.data.voteScore is int
+          && request.resource.data.voteScore == 0
+          && request.resource.data.upvotes is int
+          && request.resource.data.upvotes == 0
+          && request.resource.data.downvotes is int
+          && request.resource.data.downvotes == 0
+          && request.resource.data.skipCount is int
+          && request.resource.data.skipCount == 0;
+      }
+
+      // One document per user per track, enforced by its ID.
+      match /votes/{voteId} {
+        function ownsVote() {
+          return resource.data.userId == request.auth.uid;
+        }
+
+        function validVote() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(['trackId', 'userId', 'value', 'updatedAt'])
+            && data.keys().hasAll(['trackId', 'userId', 'value', 'updatedAt'])
+            && data.userId == request.auth.uid
+            && data.trackId is string
+            && data.trackId.matches('^[A-Za-z0-9]{20}$')
+            && voteId == data.trackId + '_' + request.auth.uid
+            && data.value is int
+            && data.value in [1, -1]
+            && data.updatedAt == request.time
+            && exists(/databases/$(database)/documents/rooms/$(roomId)/tracks/$(data.trackId));
+        }
+
+        allow read: if isRoomMember() && ownsVote();
+        allow create: if isRoomMember() && validVote();
+        allow update: if isRoomMember() && ownsVote() && validVote();
+        allow delete: if isRoomMember() && ownsVote();
+      }
+
+      match /messages/{messageId} {
+        allow read: if isRoomMember();
+
+        // No update or delete.
+        allow create: if isRoomMember()
+          && messageId.matches('^[A-Za-z0-9]{20}$')
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text == request.resource.data.text.trim()
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt == request.time;
+      }
+    }
+  }
+}
