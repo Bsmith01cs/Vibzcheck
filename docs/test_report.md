@@ -8,7 +8,8 @@
 | Firebase emulator checks | 17 passed, 0 failed | 2026-12-13 |
 | `flutter analyze` | No errors or warnings; 3 deprecation notices | 2026-12-13 |
 | Release and demo APK builds | Succeeded | 2026-12-13 |
-| On-device testing | **Not performed** | |
+| Android emulator run of the demo APK | 7 areas passed, in-app upload failed | 2026-12-13 |
+| Physical device testing | **Not performed** | |
 
 The results are copied from the runs; nothing was rerun to write this report. The unit tests ran before the emulator demo setup was added, which did not change the code they test.
 
@@ -56,28 +57,33 @@ Top-1 agreement over five scenarios: Vibe Pick **4/5**, FIFO **2/5**. Details ar
 | 16 | chat accepts members and valid text only | Pass |
 | 17 | removed member loses access | Pass |
 
+## Runtime verification
+
+Demo APK on an Android emulator. Details and screenshots are in `runtime_verification.md`.
+
+| Area | Result |
+|------|--------|
+| Registration | Pass |
+| Room creation | Pass |
+| Session persistence after the app was closed | Pass |
+| Audio playback | Pass |
+| Voting and server-side vote totals | Pass |
+| Vibe Pick | Pass |
+| Chat | Pass |
+| Upload from the app | **Fail** |
+
+Playback, voting and Vibe Pick used two tracks added directly to the Firestore emulator.
+
 ## Not verified
 
-- App startup, screens and navigation on any device
-- Sign-in through the app, including Google sign-in
-- Audio file picking, upload and playback in the app
-- Live chat and queue updates between two devices
-- Notifications, Remote Config, Analytics and Crashlytics
-- Repeated, out-of-order or simultaneous function events
-- Functions on Node 24 or in production
-- The live project beyond deploying Firestore rules and indexes
-
-The manual cases in the `phase3`, `phase4`, `phase5` and `phase7` verification files have not been run or marked. Some of their rule and function expectations are covered by the checks above.
-
-## Screenshots
-
-None. No device or Android emulator ran the app.
+Still unverified: the release APK, any physical device, Google sign-in, two-device updates, notifications, Remote Config, Analytics, Crashlytics, repeated or simultaneous function events, and functions on Node 24 or in production. The manual cases in the `phase3`, `phase4`, `phase5` and `phase7` files have not been marked.
 
 ## Failures seen during development
 
 | Failure | Resolution |
 |---------|------------|
 | First release build: TLS error uploading the Crashlytics mapping file | Retry succeeded |
+| Demo app upload: `setState` callback returned a `Future` (`add_track_screen.dart`) | **Not fixed**; development frozen |
 | First demo builds: Gradle import error, then Crashlytics upload task without `google-services` | Fixed in `android/app/build.gradle.kts` |
 
 ## Build outputs
@@ -85,6 +91,8 @@ None. No device or Android emulator ran the app.
 | APK | Application ID | Size | Notes |
 |-----|----------------|------|-------|
 | `build/app/outputs/flutter-apk/app-release.apk` | `com.vibzcheck.app` | 57,608,878 bytes | Live project; debug signing. Built before the current `google-services.json`, so Google sign-in will not work |
-| `build/app/outputs/flutter-apk/app-debug.apk` | `com.vibzcheck.app.demo` | 171,692,818 bytes | Local emulator demo |
+| `build/app/outputs/flutter-apk/app-debug.apk` | `com.vibzcheck.app.demo` | 171,692,818 bytes | Local emulator demo; in-app upload fails |
+
+The production APK has not been launched or tested. The live project is on the Spark plan, so Storage and Cloud Functions are not deployed.
 
 `build/app/outputs/vibzcheck-release-phase8.1.apk` is an identical copy of the release APK. The `build` folder is not committed.

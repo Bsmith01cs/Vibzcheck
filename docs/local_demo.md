@@ -34,7 +34,7 @@ Needs Java 21 or later for the emulators, Java 17 for the Android build, `npm in
        for port in 9099 8080 9199; do $ADB reverse tcp:$port tcp:$port; done
        $ADB install -r build/app/outputs/flutter-apk/app-debug.apk
 
-4. Register an account with any email, create a room, add a track, vote and open Vibe Pick.
+4. Register an account with any email (the emulator checks use `owner@example.com` and `demo-password`, which also work as a sample here), create a room, add a track, vote and open Vibe Pick.
 
 The demo installs as `com.vibzcheck.app.demo`, beside the normal app. Emulator data is lost when the emulators stop. For two phones, repeat step 3 with `adb -s <serial>`.
 
@@ -53,4 +53,4 @@ The function alert is visible only in the emulator data, with `delivery: emulate
 
 17 of 17 checks passed: room rules and joining, token privacy, audio upload, type and overwrite rejection, identical download, forged tracks, the track alert, vote totals after adding, changing and removing votes, unauthorized votes, chat validation and member removal. The functions ran on Node 22, the local version, not the Node 24 named for deployment.
 
-The demo debug APK builds. It has not been installed or run: no phone was connected and no Android emulator was launched. Audio playback through the player, the app screens and notifications are unverified.
+The demo debug APK was later run on an Android emulator; see `runtime_verification.md`. Uploading from the app fails in that build.
