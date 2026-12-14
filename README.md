@@ -2,6 +2,13 @@
 
 Android app built with Flutter and Firebase.
 
+## Downloads (v1.0.0)
+
+- [Production APK](https://github.com/Bsmith01cs/Vibzcheck/releases/download/v1.0.0/vibzcheck-1.0.0-production.apk) (57.6 MB, `com.vibzcheck.app`): uses the live Firebase project. Google sign-in does not work in this build.
+- [Demo APK](https://drive.google.com/file/d/1CZ1IirqhmqjqP6Tq3eVZ_7wF72sq-KSF/view) (171.7 MB, `com.vibzcheck.app.demo`): hosted on Google Drive. Requires the Firebase Local Emulator Suite; see `docs/local_demo.md`.
+
+Neither APK has been launched on a device.
+
 ## Stack
 
 - Flutter (Dart), Android only
